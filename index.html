@@ -772,7 +772,7 @@ function renderStatus(s, positions) {
   $("pnl-asof").textContent = ago(s.updated_at);
 }
 
-const STRATEGY_LABEL = { breakout: "breakout", rsi2: "RSI2 dip", ibs: "IBS overnight" };
+const STRATEGY_LABEL = { breakout: "breakout", rsi2: "RSI2 dip", ibs: "IBS overnight", rebalance: "Monthly rebalance" };
 const stratLabel = s => STRATEGY_LABEL[s || "breakout"] || esc(s);
 // the Alpaca bot's open positions again, on the All holdings card (same rows as Alpaca bot > Trades)
 function holdAlpaca(rows) {
@@ -793,7 +793,7 @@ function renderPositions(rows) {
   $("pos-count").textContent = rows.length;
   if (!rows.length) { $("positions").innerHTML = `<div class="empty">none open</div>`; return; }
   $("positions").innerHTML = `<table><tr><th>Sym</th><th class="r">Qty</th><th class="r">Entry</th><th class="r">Now</th><th class="r">P&amp;L</th><th></th></tr>` +
-    rows.map(p => `<tr><td><b>${esc(p.symbol)}</b><br><span class="pill">${stratLabel(p.strategy)}</span></td><td class="r">${fmt(p.qty,0)}</td><td class="r">${fmt(p.avg_entry_price)}</td><td class="r">${fmt(p.current_price)}</td><td class="r ${cls(p.unrealized_pl)}">${signed(p.unrealized_pl)}<br><span class="sub">${signed(Number(p.unrealized_plpc)*100,2,true)}</span></td><td class="r"><button class="danger" style="padding:4px 12px;font-size:12px" onclick="closePos('${esc(p.symbol)}')">Close</button></td></tr>`).join("") + `</table>`;
+    rows.map(p => `<tr><td><b>${esc(p.symbol)}</b><br><span class="pill">${stratLabel(p.strategy)}</span></td><td class="r">${fmt(p.qty,0)}</td><td class="r">${fmt(p.avg_entry_price)}</td><td class="r">${fmt(p.current_price)}</td><td class="r ${cls(p.unrealized_pl)}">${signed(p.unrealized_pl)}<br><span class="sub">${signed(Number(p.unrealized_plpc)*100,2,true)}</span></td><td class="r"><button class="danger" style="padding:4px 12px;font-size:12px" onclick="closePos('${esc(p.symbol)}', '${esc(p.strategy || "")}')">Close</button></td></tr>`).join("") + `</table>`;
 }
 
 function renderSignals(rows) {
@@ -1211,7 +1211,9 @@ const stratState = (name) => {
 const stratConfirm = (name, on) => {
   const label = (STRATS.find((x) => x[0] === name) || [])[3] || name;
   if (on)
-    return `Turn ON ${label}? The bot may place new trades from it again.`;
+    return name === "rebalance"
+      ? "Turn ON Monthly rebalance? If the SPY and IEF holdings are empty, the bot buys about 48% of the account in SPY and 32% in IEF at its next check after 10:00 New York time (cash only, no stops)."
+      : `Turn ON ${label}? The bot may place new trades from it again.`;
   return name === "rebalance"
     ? "Turn OFF Monthly rebalance? No new monthly rebalances; the current SPY and IEF holdings stay as they are."
     : `Turn OFF ${label}? No new trades from ${label}; open ones keep their stops.`;
@@ -1302,9 +1304,10 @@ async function stratToggle(name) {
   renderStrategies(stratLast);
 }
 // ---- end strategy switches
-function closePos(sym) {
-  sendCommand(`close:${sym}`,
-    `Close ${sym} now at market? Its stop/target orders are cancelled, the position exits, and trading continues (kill switch NOT engaged).`);
+function closePos(sym, strategy) {
+  sendCommand(`close:${sym}`, strategy === "rebalance"
+    ? `Sell this ${sym} long-term holding now? It has no stop. If the monthly rebalance switch is ON, the bot buys it back at its next monthly rebalance.`
+    : `Close ${sym} now at market? Its stop/target orders are cancelled, the position exits, and trading continues (kill switch NOT engaged).`);
 }
 function askConfirm(text) {
   // In-app dialog with an explicit Confirm button: native confirm() is
