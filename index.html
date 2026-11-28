@@ -652,6 +652,24 @@
     </div>
   </div>
 
+<div class="card">
+  <h2 data-card="strategies">Strategies <span class="chev">▾</span></h2>
+  <div class="cbody">
+    <div id="strat-box"><div class="empty">Waiting for the bot</div></div>
+    <div class="sub" style="margin-top: 8px">
+      Off means no new trades from that strategy. Open trades keep their stops
+      and exits. Each switch shows what the bot reports, not what you last
+      tapped.
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 data-card="rebalance">Monthly rebalance <span class="chev">▾</span></h2>
+  <div class="cbody">
+    <div id="reb-box"><div class="empty">Waiting for the bot</div></div>
+  </div>
+</div>
   <div class="foot" id="foot">Paper trading · Alpaca · refreshes every 15 s</div>
 </main>
 <div class="upd" id="upd" onclick="window.location.reload()">New version ready · tap to update</div>
@@ -725,6 +743,7 @@ async function load() {
     sb.from("tb_watchlist").select("*").order("added_at"),
   ]);
   renderStatus(st.data, pos.data || []);
+  renderStrategies(st.data);
   renderPositions(pos.data || []);
   renderSignals(sig.data || []);
   renderTrades(tr.data || []);
@@ -1157,6 +1176,120 @@ async function loadRiskMode() {
 }
 loadRiskMode();
 
+// ---- Strategy switches + monthly rebalance (tb_status.strategies, published by the bot)
+const STRATS = [
+  [
+    "breakout",
+    "Breakout",
+    "Tested 27 Nov: no proven edge after costs.",
+    "Breakout",
+  ],
+  ["rsi2", "RSI2 dip", "Tested 28 Nov: no proven edge.", "RSI2 dip"],
+  [
+    "ibs",
+    "IBS overnight",
+    "Tested 28 Nov: passed (daily version; leans on 2020).",
+    "IBS overnight",
+  ],
+  [
+    "rebalance",
+    "Monthly 60/40 rebalance",
+    "Tested 28 Nov: 60/40 made 8.6% a year with a 21% worst fall in 2018-2026 (stocks alone: 13.5%, 34%).",
+    "Monthly rebalance",
+  ],
+];
+const stratPending = {}; // name -> wanted state, cleared once the bot reports it
+let stratLast = null;
+const stratCmd = (name, on) => `strategy:${name}:${on ? "on" : "off"}`;
+const stratState = (name) => {
+  const st = stratLast && stratLast.strategies;
+  return st && typeof st[name] === "boolean" ? st[name] : null;
+};
+const stratConfirm = (name, on) => {
+  const label = (STRATS.find((x) => x[0] === name) || [])[3] || name;
+  if (on)
+    return `Turn ON ${label}? The bot may place new trades from it again.`;
+  return name === "rebalance"
+    ? "Turn OFF Monthly rebalance? No new monthly rebalances; the current SPY and IEF holdings stay as they are."
+    : `Turn OFF ${label}? No new trades from ${label}; open ones keep their stops.`;
+};
+const pctW = (w) =>
+  w == null || isNaN(Number(w)) ? "-" : fmt(Number(w) * 100, 1) + "%";
+function renderStrategies(s) {
+  stratLast = s;
+  const box = $("strat-box"),
+    reb = $("reb-box");
+  if (!box || !reb) return;
+  const st =
+    s && s.strategies && typeof s.strategies === "object" ? s.strategies : null;
+  if (!st) {
+    box.innerHTML = '<div class="empty">Waiting for the bot</div>';
+    reb.innerHTML = '<div class="empty">Waiting for the bot</div>';
+    return;
+  }
+  box.innerHTML = STRATS.map(([k, name, verdict]) => {
+    const cur = typeof st[k] === "boolean" ? st[k] : null;
+    if (cur !== null && stratPending[k] === cur) delete stratPending[k];
+    const state =
+      cur === null
+        ? '<span class="pill">Waiting for the bot</span>'
+        : `<span class="pill ${cur ? "A" : "D"}">${cur ? "ON" : "OFF"}</span>`;
+    const note =
+      stratPending[k] !== undefined
+        ? '<div class="sub" style="color:var(--warn)">Sent; waiting for the bot</div>'
+        : "";
+    const btn =
+      cur === null
+        ? ""
+        : `<button class="${cur ? "ghost" : "warn"}" style="flex:0 0 auto" onclick="stratToggle('${k}')">Turn ${cur ? "off" : "on"}</button>`;
+    return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>${esc(name)} ${state}</b>${btn}</div><div class="sub">${esc(verdict)}</div>${note}</div>`;
+  }).join("");
+  const info =
+    st.rebalance_info && typeof st.rebalance_info === "object"
+      ? st.rebalance_info
+      : null;
+  if (!info) {
+    reb.innerHTML = '<div class="empty">Waiting for the bot</div>';
+    return;
+  }
+  const t = info.targets || {},
+    w = info.weights || {};
+  const syms = [...new Set([...Object.keys(t), ...Object.keys(w)])];
+  const rows = syms
+    .map(
+      (y) =>
+        `<tr><td>${esc(y)}</td><td style="text-align:right">${pctW(t[y])}</td><td style="text-align:right">${pctW(w[y])}</td></tr>`,
+    )
+    .join("");
+  reb.innerHTML =
+    `<div class="sub" style="margin-bottom:6px">${st.rebalance === true ? "Switch is ON" : st.rebalance === false ? "Switch is OFF" : "Switch state unknown"}. Weights are a share of the account.</div>` +
+    (rows
+      ? `<table style="width:100%"><tr><th style="text-align:left">Fund</th><th style="text-align:right">Target</th><th style="text-align:right">Now</th></tr>${rows}</table>`
+      : '<div class="empty">No holdings yet</div>') +
+    `<div class="sub" style="margin-top:8px">Last rebalance: ${esc(info.last || "none yet")}<br>Next rebalance: ${esc(info.next || "-")}</div>` +
+    (info.result
+      ? `<div class="sub" style="margin-top:6px">Last result: ${esc(info.result)}</div>`
+      : "");
+}
+async function stratToggle(name) {
+  const cur = stratState(name);
+  if (cur === null) return;
+  const on = !cur;
+  if (!(await needPass())) return;
+  if (!(await askConfirm(stratConfirm(name, on)))) return;
+  const { error } = await sb
+    .from("tb_commands")
+    .insert({ command: stratCmd(name, on) });
+  if (error)
+    return toast(
+      "Command failed: " +
+        (error.message.includes("policy") ? "wrong passcode" : error.message),
+    );
+  stratPending[name] = on;
+  toast("Sent; waiting for the bot");
+  renderStrategies(stratLast);
+}
+// ---- end strategy switches
 function closePos(sym) {
   sendCommand(`close:${sym}`,
     `Close ${sym} now at market? Its stop/target orders are cancelled, the position exits, and trading continues (kill switch NOT engaged).`);
@@ -6180,7 +6313,7 @@ function alCard() {
 const tabKey = "tb_tab";
 // Section tabs: one group of cards at a time instead of one long scroll.
 const SECTIONS = {
-  us: [["Overview", ["pnl", "perf", "uschart"]], ["Trades", ["positions", "signals", "trades"]], ["Watchlist", ["watchlist"]], ["Controls", ["controls"]]],
+  us: [["Overview", ["pnl", "perf", "uschart"]], ["Trades", ["positions", "signals", "trades"]], ["Watchlist", ["watchlist"]], ["Controls", ["controls", "strategies", "rebalance"]]],
   sg: [["Prices", ["prices"]], ["Market", ["digest", "market"]], ["Screener", ["screen", "sgxcmp"]], ["Research", ["sgx"]], ["Order", ["tigerord"]], ["Baskets", ["basket"]], ["Journal", ["journal"]], ["Holdings", ["portfolio", "holdings"]], ["Alerts", ["alerts"]]],
 };
 const secKey = (t) => "tb_sec_" + t;
