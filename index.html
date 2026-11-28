@@ -1198,7 +1198,10 @@ const STRATS = [
     "Monthly rebalance",
   ],
 ];
-const stratPending = {}; // name -> wanted state, cleared once the bot reports it
+const STRAT_WAIT_MS = 90000;
+const stratPending = {}; // name -> {want, at}, cleared once the bot reports the wanted state
+const stratWaiting = (k) =>
+  stratPending[k] !== undefined && Date.now() - stratPending[k].at < STRAT_WAIT_MS;
 let stratLast = null;
 const stratCmd = (name, on) => `strategy:${name}:${on ? "on" : "off"}`;
 const stratState = (name) => {
@@ -1229,19 +1232,23 @@ function renderStrategies(s) {
   }
   box.innerHTML = STRATS.map(([k, name, verdict]) => {
     const cur = typeof st[k] === "boolean" ? st[k] : null;
-    if (cur !== null && stratPending[k] === cur) delete stratPending[k];
+    if (cur !== null && stratPending[k] !== undefined && stratPending[k].want === cur)
+      delete stratPending[k];
     const state =
-      cur === null
-        ? '<span class="pill">Waiting for the bot</span>'
-        : `<span class="pill ${cur ? "A" : "D"}">${cur ? "ON" : "OFF"}</span>`;
+      cur !== null
+        ? `<span class="pill ${cur ? "A" : "D"}">${cur ? "ON" : "OFF"}</span>`
+        : st[k] === undefined || st[k] === null
+          ? '<span class="pill">Waiting for the bot</span>'
+          : '<span class="pill">Unknown</span>';
+    const wait = stratWaiting(k);
     const note =
-      stratPending[k] !== undefined
-        ? '<div class="sub" style="color:var(--warn)">Sent; waiting for the bot</div>'
-        : "";
+      stratPending[k] === undefined
+        ? ""
+        : `<div class="sub" style="color:var(--warn)">${wait ? "Sent; waiting for the bot" : "No change yet. Is the bot running?"}</div>`;
     const btn =
       cur === null
         ? ""
-        : `<button class="${cur ? "ghost" : "warn"}" style="flex:0 0 auto" onclick="stratToggle('${k}')">Turn ${cur ? "off" : "on"}</button>`;
+        : `<button class="${cur ? "ghost" : "warn"}" style="flex:0 0 auto"${wait ? " disabled" : ""} onclick="stratToggle('${k}')">Turn ${cur ? "off" : "on"}</button>`;
     return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>${esc(name)} ${state}</b>${btn}</div><div class="sub">${esc(verdict)}</div>${note}</div>`;
   }).join("");
   const info =
@@ -1258,7 +1265,7 @@ function renderStrategies(s) {
   const rows = syms
     .map(
       (y) =>
-        `<tr><td>${esc(y)}</td><td style="text-align:right">${pctW(t[y])}</td><td style="text-align:right">${pctW(w[y])}</td></tr>`,
+        `<tr><td>${esc(y)}</td><td style="text-align:right">${pctW(t[y])}</td><td style="text-align:right">${info.weights && typeof info.weights === "object" ? pctW(w[y] == null ? 0 : w[y]) : "-"}</td></tr>`,
     )
     .join("");
   reb.innerHTML =
@@ -1273,10 +1280,15 @@ function renderStrategies(s) {
 }
 async function stratToggle(name) {
   const cur = stratState(name);
-  if (cur === null) return;
+  if (cur === null || stratWaiting(name)) return;
   const on = !cur;
   if (!(await needPass())) return;
   if (!(await askConfirm(stratConfirm(name, on)))) return;
+  if (stratState(name) !== cur) {
+    toast("The bot's state changed; tap again.");
+    renderStrategies(stratLast);
+    return;
+  }
   const { error } = await sb
     .from("tb_commands")
     .insert({ command: stratCmd(name, on) });
@@ -1285,7 +1297,7 @@ async function stratToggle(name) {
       "Command failed: " +
         (error.message.includes("policy") ? "wrong passcode" : error.message),
     );
-  stratPending[name] = on;
+  stratPending[name] = { want: on, at: Date.now() };
   toast("Sent; waiting for the bot");
   renderStrategies(stratLast);
 }
