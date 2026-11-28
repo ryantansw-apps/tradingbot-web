@@ -2516,9 +2516,12 @@ setInterval(() => { if (!document.hidden) loadBoard(); }, 60000);
 // operator passcode. Stock values use the dashboard's own last price when it
 // has one, so they match the Order and Baskets screens.
 let holdHtml = "", holdRow = null;
-// which broker the orders go to: named by the holdings snapshot ("broker": "ibkr"); the older snapshot has no key
-const brokerIbkr = () => !!(holdRow && holdRow.data && holdRow.data.broker === "ibkr");
-const brokerName = () => brokerIbkr() ? "IBKR" : "Tiger";
+// which broker the orders go to: named by the holdings snapshot ("broker": "ibkr" or "tiger").
+// While no snapshot names one (none loaded yet, or an older snapshot), BROKER_FALLBACK is shown.
+const BROKER_FALLBACK = "Tiger";
+const brokerName = () => { const b = holdRow && holdRow.data && holdRow.data.broker;
+  return b === "ibkr" ? "IBKR" : b === "tiger" ? "Tiger" : BROKER_FALLBACK; };
+const brokerIbkr = () => brokerName() === "IBKR";
 const feeBit = (cur, f, v) => brokerIbkr() ? ". Fees: see IBKR (not estimated here)." : ` + fees about ${cur}${fmt(f, 2)} (${(f / v * 100).toFixed(2)}%)`;
 const footText = (t) => t === "sg" ? brokerName() + " practice account (fake money) · prices from Yahoo, every 5 minutes in market hours" : "Paper trading · Alpaca · refreshes every 15 s";
 // fill every static broker label from the snapshot (they read Tiger until it loads)
@@ -2817,7 +2820,8 @@ function pvBuild(src, held, noPrice, rr, conc, risk, stop, up, note, left) {
 const ORD_ST = { queued: ["Waiting for laptop", ""], sending: ["Sending", ""], working: ["Open at {B}", ""],
   "partially filled": ["Part filled", "up"], filled: ["Filled", "up"], cancelled: ["Cancelled", ""],
   rejected: ["Refused", "down"], expired: ["Expired", ""], error: ["Failed", "down"], unknown: ["Check {B} app", "down"] };
-const ordSt = (k) => { const v = ORD_ST[k]; return v && [v[0].replace("{B}", brokerName()), v[1]]; };
+// "{B}" is the broker that order went to (its own row), whatever the holdings snapshot says
+const ordSt = (k, o) => { const v = ORD_ST[k]; return v && [v[0].replace("{B}", o && o.broker === "ibkr" ? "IBKR" : "Tiger"), v[1]]; };
 async function loadOrders() {
   const { data, error } = await sb.from("tb_tiger_orders").select("*").order("id", { ascending: false }).limit(10);
   if (error) { $("ord-list").innerHTML = `<div class="empty">Could not load orders.</div>`; ordRows = []; taTradeRefresh(); return; }
@@ -2825,7 +2829,7 @@ async function loadOrders() {
 }
 function ordListRender() {
   $("ord-list").innerHTML = ordRows.map(o => {
-    const [lab, c] = ordSt(o.status) || [o.status, ""];
+    const [lab, c] = ordSt(o.status, o) || [o.status, ""];
     const cur = o.currency === "USD" ? "US$" : "S$";
     const fill = o.filled_qty > 0 ? ` · filled ${o.filled_qty}${o.avg_fill_price ? " @ " + cur + fmt(o.avg_fill_price, 2) : ""}` : "";
     if (o.strategy === "long_call" || o.strategy === "long_put") {
@@ -2836,7 +2840,7 @@ function ordListRender() {
         <div class="${c}" style="white-space:nowrap;font-weight:700">${esc(lab)}${o.status === "queued" ? " …" : ""}</div></div>`;
     }
     if (o.strategy === "covered_call") {
-      const [ol, oc] = o.opt_status ? (ordSt(o.opt_status) || [o.opt_status, ""]) : [lab, c];
+      const [ol, oc] = o.opt_status ? (ordSt(o.opt_status, o) || [o.opt_status, ""]) : [lab, c];
       const leg = `sell ${o.qty / 100} × US$${fmt(o.opt_strike, 2)} call ${esc(o.opt_expiry)} @ US$${fmt(o.opt_price, 2)}`;
       const ofill = o.opt_filled > 0 ? ` · call sold ${o.opt_filled}${o.opt_avg_price ? " @ US$" + fmt(o.opt_avg_price, 2) : ""}` : "";
       return `<div class="ord-row"><div><b>Covered call: ${o.qty} ${esc(o.symbol)}</b> @ US$${fmt(o.limit_price, 2)}
