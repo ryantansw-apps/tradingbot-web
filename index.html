@@ -331,7 +331,7 @@
   <div class="sub" id="build" title="when this copy of the dashboard was published"></div>
   <div class="tabs">
     <div class="tab" data-tabbtn="us">Alpaca bot (auto)</div>
-    <div class="tab" data-tabbtn="sg">Tiger (manual)</div>
+    <div class="tab" data-tabbtn="sg"><span class="brk">Tiger</span> (manual)</div>
   </div>
   <div class="tabs mktbar">
     <div class="tab" data-mkt="SG">SG stocks</div>
@@ -454,12 +454,12 @@
     </div>
     <div class="chips" id="sgx-chips"></div>
     <div id="sgx-detail"></div>
-    <div class="sub" style="margin-top:12px">For your own Tiger trades. Data, not advice. Research data refreshes hourly in SG and US market hours.</div>
+    <div class="sub" style="margin-top:12px">For your own <span class="brk">Tiger</span> trades. Data, not advice. Research data refreshes hourly in SG and US market hours.</div>
     </div>
   </div>
 
   <div class="card" data-tab="sg">
-    <h2 data-card="tigerord">Place order (Tiger) <span><span class="demo-tag">PRACTICE</span> <span class="chev">▾</span></span></h2>
+    <h2 data-card="tigerord">Place order (<span class="brk">Tiger</span>) <span><span class="demo-tag">PRACTICE</span> <span class="chev">▾</span></span></h2>
     <div class="cbody">
     <div class="sub">Practice account: fake money, nothing real is bought. Stock = the one selected in Research above (SG or US).</div>
     <div style="margin-top:8px;font-weight:700" id="ord-stock">—</div>
@@ -590,7 +590,7 @@
     <div class="sub">What you hold, added up: totals, how spread out it is, what the stops add up to, and the dates coming. Measurements only, nothing is bought or sold.</div>
     <div class="seg2" id="pv-src" style="margin-top:10px">
       <button class="ghost" data-src="journal" onclick="pvSet('journal')">My journal (open trades)</button>
-      <button class="ghost" data-src="tiger" onclick="pvSet('tiger')">Tiger practice account</button>
+      <button class="ghost" data-src="tiger" onclick="pvSet('tiger')"><span class="brk">Tiger</span> practice account</button>
     </div>
     <div id="pv-body"><div class="empty">Loading…</div></div>
     </div>
@@ -600,12 +600,12 @@
     <h2 data-card="holdings">All holdings <span><span class="chev">▾</span></span></h2>
     <div class="cbody">
     <div class="sub">Every position this app can see, in one place. After a basket order, this is where you see which stocks were really bought.</div>
-    <div class="sec" style="margin-top:12px">Tiger practice account <span class="demo-tag">PRACTICE</span></div>
+    <div class="sec" style="margin-top:12px"><span class="brk">Tiger</span> practice account <span class="demo-tag">PRACTICE</span></div>
     <div id="hold-body" style="margin-top:8px"><div class="empty">Loading…</div></div>
     <div class="sec" style="margin-top:16px">Alpaca bot (automatic, paper money)</div>
     <div id="hold-alpaca" style="margin-top:8px"><div class="empty">Loading…</div></div>
-    <div class="sec" style="margin-top:16px">Tiger real account (Prime)</div>
-    <div class="sub" style="margin-top:6px">Not connected yet. Tiger has to link Prime to this app first. Until then your real positions are only in the Tiger app.</div>
+    <div class="sec" id="hold-real-t" style="margin-top:16px">Tiger real account (Prime)</div>
+    <div class="sub" id="hold-real-s" style="margin-top:6px">Not connected yet. Tiger has to link Prime to this app first. Until then your real positions are only in the Tiger app.</div>
     </div>
   </div>
 
@@ -1657,7 +1657,7 @@ function szRender() {
     <div id="sz-out" style="margin-top:8px"></div>
     <button class="ghost" id="sz-use" style="width:100%;margin-top:8px" onclick="szUse()">Use in the Order form</button>
     <button class="ghost" style="width:100%;margin-top:8px" onclick="szJournal()">Save to journal</button>
-    <div class="sub" style="margin-top:6px">A calculator using your own numbers and rule-of-thumb defaults. It does not check your cash, fees or the lot size your broker uses: confirm those in the Tiger app.</div></div>`;
+    <div class="sub" style="margin-top:6px">A calculator using your own numbers and rule-of-thumb defaults. It does not check your cash, fees or the lot size your broker uses: confirm those in the ${brokerName()} app.</div></div>`;
   ["risk", "entry", "stop", "target"].forEach(k => { $("sz-" + k).oninput = () => szInput(k); });
   szOut();
 }
@@ -2220,7 +2220,7 @@ function ordQuote() {
     st(`Day range${day ? " · " + esc(day) : ""}`, d.day_low != null ? `${fmt(d.day_low, dp)} to ${fmt(d.day_high, dp)}` : "—", d.day_open != null ? `opened at ${m(d.day_open)}` : "") +
     st("Shares traded", vol(d.day_volume), d.avg_volume ? `usual day ${vol(d.avg_volume)}` : "") +
     st("52-week range", d.lo52 != null && d.hi52 != null ? `${fmt(d.lo52, dp)} to ${fmt(d.hi52, dp)}` : "—", offHi == null ? "" : `now ${fmt(Math.abs(offHi) * 100, 0)}% ${offHi < 0 ? "below" : "above"} the high`) + `</div>
-    <div class="sub" style="margin-top:6px">From Yahoo${d.price_at ? `, read ${esc(pxWhen(d.price_at))}` : ""}${d.currency === "USD" ? "" : ". SGX prices run about 10 minutes late"}. No live bid / ask here: Tiger does not give this app its price feed. For a large order, check the exact price in the Tiger app first.</div>`;
+    <div class="sub" style="margin-top:6px">From Yahoo${d.price_at ? `, read ${esc(pxWhen(d.price_at))}` : ""}${d.currency === "USD" ? "" : ". SGX prices run about 10 minutes late"}. No live bid / ask here: ${brokerName()} does not give this app its price feed. For a large order, check the exact price in the ${brokerName()} app first.</div>`;
 }
 function ordStock() {
   const d = ordData();
@@ -2357,7 +2357,7 @@ function ordEst() {
   if (!d || !(q > 0) || !(px > 0)) { $("ord-est").textContent = ""; return; }
   const cur = d.currency === "USD" ? "US$" : "S$", v = q * px, f = ordFees(v, q, ordUs());
   const off = d.price ? px / d.price - 1 : 0;
-  $("ord-est").innerHTML = `${ordSide === "BUY" ? "Cost" : "Proceeds"} about <b>${cur}${fmt(v, 2)}</b> + fees about ${cur}${fmt(f, 2)} (${(f / v * 100).toFixed(2)}%)` +
+  $("ord-est").innerHTML = `${ordSide === "BUY" ? "Cost" : "Proceeds"} about <b>${cur}${fmt(v, 2)}</b> ${feeBit(cur, f, v)}` +
     (Math.abs(off) > 0.005 ? ` · limit is ${signed(off * 100, 1, true)} vs last price` : "");
 }
 function ordSetSide(sd) {
@@ -2503,7 +2503,7 @@ function pbRender() {
     h = list.slice().sort((a, x) => a.nm.localeCompare(x.nm)).map(r => row(r, yld(r))).join("");
   }
   if (h !== pbHtml) { pbHtml = h; box.innerHTML = h; }
-  $("pb-note").innerHTML = `<span class="pb-leg"><i></i></span> The white mark shows where the price is now between today's low (left number) and today's high (right number). ${mkt === "US" ? "US prices are near live" : "SGX prices run about 10 minutes late"}, refreshed every 5 minutes while the market is open. ★ = on your Research list. For the exact live price, use the Tiger app.`;
+  $("pb-note").innerHTML = `<span class="pb-leg"><i></i></span> The white mark shows where the price is now between today's low (left number) and today's high (right number). ${mkt === "US" ? "US prices are near live" : "SGX prices run about 10 minutes late"}, refreshed every 5 minutes while the market is open. ★ = on your Research list. For the exact live price, use the ${brokerName()} app.`;
 }
 function pbToggle(sym) { pbOpen = pbOpen === sym ? "" : sym; pbHtml = ""; pbRender(); }
 function pbShowAll(k) { if (pbAll.has(k)) pbAll.delete(k); else pbAll.add(k); pbHtml = ""; pbRender(); }
@@ -2516,6 +2516,21 @@ setInterval(() => { if (!document.hidden) loadBoard(); }, 60000);
 // operator passcode. Stock values use the dashboard's own last price when it
 // has one, so they match the Order and Baskets screens.
 let holdHtml = "", holdRow = null;
+// which broker the orders go to: named by the holdings snapshot ("broker": "ibkr"); the older snapshot has no key
+const brokerIbkr = () => !!(holdRow && holdRow.data && holdRow.data.broker === "ibkr");
+const brokerName = () => brokerIbkr() ? "IBKR" : "Tiger";
+const feeBit = (cur, f, v) => brokerIbkr() ? ". Fees: see IBKR (not estimated here)." : ` + fees about ${cur}${fmt(f, 2)} (${(f / v * 100).toFixed(2)}%)`;
+const footText = (t) => t === "sg" ? brokerName() + " practice account (fake money) · prices from Yahoo, every 5 minutes in market hours" : "Paper trading · Alpaca · refreshes every 15 s";
+// fill every static broker label from the snapshot (they read Tiger until it loads)
+function brokerSync() {
+  document.querySelectorAll(".brk").forEach(e => { e.textContent = brokerName(); });
+  const t = $("hold-real-t"), s = $("hold-real-s");
+  if (t && s) {
+    t.textContent = brokerIbkr() ? "IBKR real account" : "Tiger real account (Prime)";
+    s.textContent = brokerIbkr() ? "Not connected. Orders go to the IBKR practice account only." : "Not connected yet. Tiger has to link Prime to this app first. Until then your real positions are only in the Tiger app.";
+  }
+  const fo = $("foot"); if (fo && document.body.dataset.tab === "sg") fo.textContent = footText("sg");
+}
 const holdCur = (c) => c === "USD" ? "US$" : c === "SGD" ? "S$" : (c || "") + " ";
 function holdCalc(p) {
   if (p.kind !== "STK") return { ...p, px: p.last, val: p.value, gain: p.pnl };
@@ -2531,6 +2546,7 @@ async function holdRead() {
   else {
     const { data, error } = await sb.from("tb_tiger_holdings").select("*").eq("mode", ORD_MODE);
     holdRow = error ? null : (data || [])[0] || null;
+    brokerSync();
     h = error ? `<div class="empty">Could not load holdings.</div>`
       : !holdRow ? `<div class="empty">No holdings data yet. Check the passcode, and that the laptop is on.</div>` : holdRender(holdRow);
   }
@@ -2547,11 +2563,11 @@ function holdRender(row) {
   const st = (k, v, sub) => `<div class="stat"><div class="k">${k}</div><div class="v small">${v}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
   const cash = Object.entries(d.cash_by_ccy || {}).map(([c, v]) => `${holdCur(c)}${fmt(v, 0)}`).join(" · ") || (d.cash == null ? "—" : base + fmt(d.cash, 0));
   let h = `<div class="mini" style="grid-template-columns:repeat(2,1fr)">` +
-    st("Account value", d.net_liq == null ? "—" : base + fmt(d.net_liq, 0), "cash plus holdings, from Tiger") +
+    st("Account value", d.net_liq == null ? "—" : base + fmt(d.net_liq, 0), "cash plus holdings, from " + brokerName()) +
     st("Cash", cash, "not invested") +
     st("In stocks and options", curs.map(c => `${by[c].val < 0 ? "-" : ""}${holdCur(c)}${fmt(Math.abs(by[c].val), 0)}`).join(" · ") || "Nothing yet", P.length ? `${P.length} holding${P.length === 1 ? "" : "s"}` : "") +
     st("Gain or loss so far", curs.map(c => `<span class="${cls(by[c].gain)}">${by[c].gain >= 0 ? "+" : "-"}${holdCur(c)}${fmt(Math.abs(by[c].gain), 0)}</span>`).join(" · ") || "—", "against what you paid, not yet sold") + `</div>`;
-  if (mins > 5) h += `<div class="sub warn" style="margin-top:8px">Last read from Tiger ${ago(row.updated_at)}. The laptop may be off or asleep.</div>`;
+  if (mins > 5) h += `<div class="sub warn" style="margin-top:8px">Last read from ${brokerName()} ${ago(row.updated_at)}. The laptop may be off or asleep.</div>`;
   h += P.length ? `<div class="sec" style="margin-top:12px">Holdings</div>` + P.slice().sort((a, b) => (b.val || 0) - (a.val || 0)).map(p => {
     const c = holdCur(p.currency), dp = p.px != null && p.px < 1 ? 3 : 2, opt = p.kind === "OPT";
     const o = p.opt || {}, exp = String(o.expiry || "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
@@ -2567,7 +2583,7 @@ function holdRender(row) {
   const mk = [["SG", "SGD", "Singapore"], ["US", "USD", "US"]].filter(([, c]) => by[c] && by[c].n);
   if (mk.length) h += mk.map(([m, c, lab]) => `<button class="ghost" style="width:100%;margin-top:10px" onclick="holdCheck('${m}','${c}')">Check my ${lab} holdings as a basket</button>`).join("") +
     `<div class="sub" style="margin-top:6px">Opens them in Baskets with the pie charts, beta and risk numbers. Nothing is bought.</div>`;
-  h += `<div class="sub" style="margin-top:10px">Read from Tiger ${ago(row.updated_at)}, about once a minute. Fake money.</div>`;
+  h += `<div class="sub" style="margin-top:10px">Read from ${brokerName()} ${ago(row.updated_at)}, about once a minute. Fake money.</div>`;
   return h;
 }
 // open the stock holdings of one market in the Baskets builder as an idea (weights = share of the money), nothing is ordered
@@ -2579,7 +2595,7 @@ function holdCheck(m, ccy) {
   let left = 100 - w.reduce((a, x) => a + x, 0);
   ex.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { w[i]++; left--; } });
   if (mkt !== m) setMkt(m);
-  const list = bkIdeasOf(), name = "My Tiger holdings";
+  const list = bkIdeasOf(), name = `My ${brokerName()} holdings`;
   const idea = { name, items: P.map((p, i) => ({ symbol: p.symbol, weight: w[i] })), note: "Your practice-account holdings, weighted by the money in each. Shown for checking only." };
   const at = list.findIndex(x => x.name === name);
   if (at >= 0) list[at] = idea; else list.push(idea);
@@ -2705,7 +2721,7 @@ async function pvLoad() {
     const P = (holdRow.data.positions || []).map(holdCalc);
     rows = P.filter(p => p.kind === "STK" && p.qty > 0);
     left = P.length - rows.length;
-    if ((Date.now() - new Date(holdRow.updated_at)) / 60000 > 5) note = `<div class="sub warn" style="margin-top:8px">Last read from Tiger ${ago(holdRow.updated_at)}. The laptop may be off or asleep.</div>`;
+    if ((Date.now() - new Date(holdRow.updated_at)) / 60000 > 5) note = `<div class="sub warn" style="margin-top:8px">Last read from ${brokerName()} ${ago(holdRow.updated_at)}. The laptop may be off or asleep.</div>`;
     if (!rows.length) return msg("No positions in the practice account.");
   }
   if (!mkData.US) { const { data } = await sb.from("tb_market").select("*").eq("market", "US"); (data || []).forEach(r => { mkData[r.market] = r; }); }
@@ -2792,15 +2808,16 @@ function pvBuild(src, held, noPrice, rr, conc, risk, stop, up, note, left) {
   }
   return h;
 }
-const ORD_ST = { queued: ["Waiting for laptop", ""], sending: ["Sending", ""], working: ["Open at Tiger", ""],
+const ORD_ST = { queued: ["Waiting for laptop", ""], sending: ["Sending", ""], working: ["Open at {B}", ""],
   "partially filled": ["Part filled", "up"], filled: ["Filled", "up"], cancelled: ["Cancelled", ""],
-  rejected: ["Refused", "down"], expired: ["Expired", ""], error: ["Failed", "down"], unknown: ["Check Tiger app", "down"] };
+  rejected: ["Refused", "down"], expired: ["Expired", ""], error: ["Failed", "down"], unknown: ["Check {B} app", "down"] };
+const ordSt = (k) => { const v = ORD_ST[k]; return v && [v[0].replace("{B}", brokerName()), v[1]]; };
 async function loadOrders() {
   const { data, error } = await sb.from("tb_tiger_orders").select("*").order("id", { ascending: false }).limit(10);
   if (error) { $("ord-list").innerHTML = `<div class="empty">Could not load orders.</div>`; ordRows = []; taTradeRefresh(); return; }
   ordRows = data || []; taTradeRefresh();
   $("ord-list").innerHTML = (data || []).map(o => {
-    const [lab, c] = ORD_ST[o.status] || [o.status, ""];
+    const [lab, c] = ordSt(o.status) || [o.status, ""];
     const cur = o.currency === "USD" ? "US$" : "S$";
     const fill = o.filled_qty > 0 ? ` · filled ${o.filled_qty}${o.avg_fill_price ? " @ " + cur + fmt(o.avg_fill_price, 2) : ""}` : "";
     if (o.strategy === "long_call" || o.strategy === "long_put") {
@@ -2811,7 +2828,7 @@ async function loadOrders() {
         <div class="${c}" style="white-space:nowrap;font-weight:700">${esc(lab)}${o.status === "queued" ? " …" : ""}</div></div>`;
     }
     if (o.strategy === "covered_call") {
-      const [ol, oc] = o.opt_status ? (ORD_ST[o.opt_status] || [o.opt_status, ""]) : [lab, c];
+      const [ol, oc] = o.opt_status ? (ordSt(o.opt_status) || [o.opt_status, ""]) : [lab, c];
       const leg = `sell ${o.qty / 100} × US$${fmt(o.opt_strike, 2)} call ${esc(o.opt_expiry)} @ US$${fmt(o.opt_price, 2)}`;
       const ofill = o.opt_filled > 0 ? ` · call sold ${o.opt_filled}${o.opt_avg_price ? " @ US$" + fmt(o.opt_avg_price, 2) : ""}` : "";
       return `<div class="ord-row"><div><b>Covered call: ${o.qty} ${esc(o.symbol)}</b> @ US$${fmt(o.limit_price, 2)}
@@ -3296,7 +3313,7 @@ function bkSum() {
   if (Math.abs(wsum - 100) > 0.01) warn.push(`Weights add up to ${fmt(wsum, 0)}%, not 100%.`);
   const zero = plan.filter(r => r.d && r.q === 0);
   if (zero.length) warn.push(`Amount too small to buy even 1 share of ${zero.map(r => shortSym(r.symbol)).join(", ")}.`);
-  if (spent > 0 && fees / spent > 0.02) warn.push(`Fees are about ${(fees / spent * 100).toFixed(1)}% of the money. Fewer stocks or a bigger amount lowers this.`);
+  if (!brokerIbkr() && spent > 0 && fees / spent > 0.02) warn.push(`Fees are about ${(fees / spent * 100).toFixed(1)}% of the money. Fewer stocks or a bigger amount lowers this.`);
   const row = (a, b) => `<div class="ord-row"><span>${a}</span><b>${b}</b></div>`;
   // oldest price time among the basket's stocks
   const pxOld = plan.map(r => bkUni[r.symbol]?.price_at).filter(Boolean).sort()[0];
@@ -3307,7 +3324,7 @@ function bkSum() {
     row("Stocks", plan.length) +
     row("Bought now", `${cur}${fmt(spent, 2)}`) +
     row("Cash left over", `${cur}${fmt(Math.max(amt - spent, 0), 2)}`) +
-    row("Fees, rough", `${cur}${fmt(fees, 2)}${spent ? ` (${(fees / spent * 100).toFixed(2)}%)` : ""}`) +
+    (brokerIbkr() ? row("Fees", "see IBKR (not estimated here)") : row("Fees, rough", `${cur}${fmt(fees, 2)}${spent ? ` (${(fees / spent * 100).toFixed(2)}%)` : ""}`)) +
     row("Dividend yield", dy == null ? "—" : `${fmt(dy, 2)}% · about ${cur}${fmt(spent * dy / 100, 0)} a year`) +
     row("Industries", `${Object.keys(sectors).length}`) +
     row("Biggest industry", `${esc(topSec[0])} ${fmt(topSec[1], 0)}%`) +
@@ -4604,7 +4621,7 @@ function taTkEst() {
         .filter((o) => o && o.symbol === taTk.sym && !o.strategy && o.side === "SELL" && TA_TK_WORKING.includes(o.status))
         .reduce((a, o) => a + (Number(o.qty) || 0), 0);
       if (open > 0 && open + q > taHeld(taTk.sym))
-        w = "You already have sell orders for " + open + " shares; Tiger refuses selling more than you hold.";
+        w = "You already have sell orders for " + open + " shares; " + brokerName() + " refuses selling more than you hold.";
     }
   }
   if (px > 0 && d.price && Math.abs(px / d.price - 1) > 0.1)
@@ -4618,7 +4635,7 @@ function taTkEst() {
     fee = ordFees(v, q, us),
     off = d.price ? px / d.price - 1 : 0;
   el.innerHTML =
-    `${taTk.side === "BUY" ? "Cost" : "Proceeds"} about <b>${esc(cur)}${esc(fmt(v, 2))}</b> + fees about ${esc(cur)}${esc(fmt(fee, 2))} (${esc((fee / v * 100).toFixed(2))}%)` +
+    `${taTk.side === "BUY" ? "Cost" : "Proceeds"} about <b>${esc(cur)}${esc(fmt(v, 2))}</b> ${esc(feeBit(cur, fee, v))}` +
     (Math.abs(off) > 0.005 ? ` · limit is ${esc(signed(off * 100, 1, true))} vs last price` : "");
 }
 // typing in the ticket: the price line follows; the ticket itself is not redrawn (the keyboard stays up)
@@ -4684,7 +4701,7 @@ function taTkUi() {
     <div class="sub" id="tk-est" style="margin-top:6px"></div>
     <div class="sub warn" id="tk-warn" style="margin-top:4px"></div>
     ${planH}
-    <div class="sub" style="margin-top:6px">Tiger orders here are limit orders for today only, with no automatic stop. Watch the stop yourself or set a price alert.</div>
+    <div class="sub" style="margin-top:6px">${esc(brokerName())} orders here are limit orders for today only, with no automatic stop. Watch the stop yourself or set a price alert.</div>
     <div class="chips" style="margin-top:8px"><button onclick="taTkReview()">Review order</button><button class="ghost" onclick="taTkClose()">Cancel</button></div>
   </div>`;
   taTkEst();
@@ -6352,7 +6369,7 @@ function applySec() {
 }
 function setTab(t) {
   document.body.dataset.tab = t;
-  $("foot").textContent = t === "sg" ? "Tiger practice account (fake money) · prices from Yahoo, every 5 minutes in market hours" : "Paper trading · Alpaca · refreshes every 15 s";
+  $("foot").textContent = footText(t);
   document.querySelectorAll("[data-tabbtn]").forEach(b => b.classList.toggle("on", b.dataset.tabbtn === t));
   try { localStorage.setItem(tabKey, t); } catch (_) {}
   applySec();
