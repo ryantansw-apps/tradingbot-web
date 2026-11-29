@@ -354,6 +354,11 @@
     </div></div>
   </div>
 
+  <div class="card">
+    <h2 data-card="ttc">TTC practice strategy <span><span class="sub" id="ttc-asof"></span> <span class="chev">▾</span></span></h2>
+    <div class="cbody"><div id="ttc-box"><div class="empty">Loading…</div></div></div>
+  </div>
+
   <div class="card" id="card-perf">
     <h2 data-card="perf">Performance <span><span class="sub" id="perf-n"></span> <span class="chev">▾</span></span></h2>
     <div class="cbody"><div id="perf-review"></div></div>
@@ -6357,7 +6362,7 @@ function alCard() {
 const tabKey = "tb_tab";
 // Section tabs: one group of cards at a time instead of one long scroll.
 const SECTIONS = {
-  us: [["Overview", ["pnl", "perf", "uschart"]], ["Trades", ["positions", "signals", "trades"]], ["Watchlist", ["watchlist"]], ["Controls", ["controls", "strategies", "rebalance"]]],
+  us: [["Overview", ["pnl", "perf", "uschart"]], ["Trades", ["positions", "signals", "trades"]], ["Watchlist", ["watchlist"]], ["Controls", ["controls", "strategies", "rebalance"]], ["TTC", ["ttc"]]],
   sg: [["Prices", ["prices"]], ["Market", ["digest", "market"]], ["Screener", ["screen", "sgxcmp"]], ["Research", ["sgx"]], ["Order", ["tigerord"]], ["Baskets", ["basket"]], ["Journal", ["journal"]], ["Holdings", ["portfolio", "holdings"]], ["Alerts", ["alerts"]]],
 };
 const secKey = (t) => "tb_sec_" + t;
@@ -6393,7 +6398,54 @@ setMkt(mkt);
 setTab((() => { try { return localStorage.getItem(tabKey); } catch (_) { return null; } })() === "sg" ? "sg" : "us");
 
 wireCollapse();
-const refreshAll = () => { load(); loadExecMode(); loadRiskMode(); loadSgx(); loadOrders(); loadUsChart(); loadMarket(); loadDigest(); loadHoldings(); loadBoard(); jrTick(); alTick(); pvTick(); };
+// ---- TTC practice strategy: a second Alpaca PRACTICE account run by its own
+// daily job (scripts/ttc_paper.py). The page only reads its snapshot row.
+const ttcAgo = (iso) => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + " days ago";
+};
+const ttcUsd = (n) => (n == null ? "—" : "$" + fmt(n, 0));
+const ttcPx = (n) => (n == null ? "—" : "$" + fmt(n));
+async function loadTtc() {
+  const box = $("ttc-box");
+  if (!box) return;
+  const { data: row, error } = await sb.from("tb_ttc").select("data,updated_at").eq("id", "paper").maybeSingle();
+  if (error) { if (!box.dataset.ok) box.innerHTML = '<div class="empty">Could not load the practice strategy just now.</div>'; return; }
+  if (!row || !row.data || row.data.equity == null) { box.innerHTML = '<div class="empty">Waiting for the first run of the practice strategy.</div>'; return; }
+  box.dataset.ok = "1";
+  renderTtc(row.data);
+}
+function renderTtc(d) {
+  const since = Number(d.equity) - Number(d.start_equity || 100000);
+  const sincePct = (since / Number(d.start_equity || 100000)) * 100;
+  const openPnl = (d.positions || []).reduce((a, p) => a + Number(p.pnl || 0), 0);
+  const stale = Date.now() - new Date(d.updated_utc) > 3 * 3600 * 1000;
+  $("ttc-asof").textContent = d.updated_utc ? ttcAgo(d.updated_utc) : "";
+  const pos = (d.positions || []).map((p) => `<div class="entry"><div class="entry-h"><b>${esc(p.symbol)} <span class="sub">${fmt(p.qty, 0)} shares</span></b><span class="${cls(Number(p.pnl))}">${signed(Number(p.pnl), 0)} (${signed(Number(p.pnl_pct) * 100, 1, true)})</span></div>
+      <div>Bought at ${ttcPx(p.entry)}, now ${ttcPx(p.price)}. Worth ${ttcUsd(p.value)}.</div>
+      <div class="sub">Stop ${ttcPx(p.stop)} · Target ${ttcPx(p.target)}${p.signal_date ? " · signal " + esc(p.signal_date) : ""}</div></div>`).join("");
+  const pend = (d.pending || []).map((p) => `<div class="entry"><div class="entry-h"><b>${esc(p.symbol)} <span class="sub">buy ${fmt(p.qty, 0)} shares</span></b><span class="pill">Waiting for the open</span></div>
+      <div class="sub">Stop ${ttcPx(p.stop)} · Target ${ttcPx(p.target)}</div></div>`).join("");
+  const done = (d.closed || []).slice(0, 10).map((t) => `<div class="entry"><div class="entry-h"><b>${esc(t.symbol)} <span class="sub">${fmt(t.qty, 0)} shares</span></b><span class="${cls(Number(t.pnl))}">${signed(Number(t.pnl), 0)} (${signed(Number(t.pnl_pct) * 100, 1, true)})</span></div>
+      <div class="sub">${esc(t.opened || "")} to ${esc(t.closed || "")} · in at ${ttcPx(t.entry)}, out at ${ttcPx(t.exit)}</div></div>`).join("");
+  const run = d.last_run && d.last_run.text ? `<div class="entry"><div class="sub">Last daily check: ${esc(ttcAgo(d.last_run.at_utc))}</div>${esc(d.last_run.text).split("\n").slice(1).map((l) => "<div>" + l + "</div>").join("")}</div>` : "";
+  $("ttc-box").innerHTML =
+    (stale ? '<div class="warn" style="margin-bottom:10px">Not refreshed for over 3 hours. Is the laptop on?</div>' : "") +
+    `<div class="grid">
+      <div class="stat"><div class="k">Account value</div><div class="v small">${ttcUsd(d.equity)}</div></div>
+      <div class="stat"><div class="k">Since start ($100k)</div><div class="v small ${cls(since)}">${signed(since, 0)} <span class="sub">${signed(sincePct, 2, true)}</span></div></div>
+      <div class="stat"><div class="k">Open positions</div><div class="v small ${cls(openPnl)}">${(d.positions || []).length ? signed(openPnl, 0) : "none"}</div></div>
+      <div class="stat"><div class="k">Invested</div><div class="v small">${fmt(Number(d.invested_pct || 0) * 100, 0)}%</div></div>
+    </div>
+    <div class="sub" style="margin-top:10px">Practice money on its own Alpaca practice account. It buys 23 broad ETFs when price bounces off a support level, with a stop and a target on every trade. Checked once a day after the US close; about 2 to 3 trades a month.${d.entries_enabled === false ? " New entries are switched off." : ""}</div>
+    <div class="sec" style="margin-top:16px">Holding now</div>${pos || '<div class="empty">Nothing held.</div>'}
+    ${pend ? '<div class="sec" style="margin-top:16px">Orders waiting</div>' + pend : ""}
+    <div class="sec" style="margin-top:16px">Closed trades${d.closed_n ? ` <span class="sub">${d.closed_wins} of ${d.closed_n} won · <span class="${cls(Number(d.closed_pnl))}">${signed(Number(d.closed_pnl), 0)}</span></span>` : ""}</div>${done || '<div class="empty">None yet.</div>'}
+    ${run}
+    <div class="sub" style="margin-top:12px">Backtest, not a promise: in the locked 2022 to 2026 test this setup made about 5% a year with an 8.7% worst fall, while holding SPY made about 10% a year with a 24.5% worst fall.</div>`;
+}
+
+const refreshAll = () => { loadTtc(); load(); loadExecMode(); loadRiskMode(); loadSgx(); loadOrders(); loadUsChart(); loadMarket(); loadDigest(); loadHoldings(); loadBoard(); jrTick(); alTick(); pvTick(); };
 refreshAll(); setInterval(refreshAll, 15000);
 
 // ---- self-update ----------------------------------------------------------
