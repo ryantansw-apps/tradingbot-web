@@ -331,7 +331,7 @@
   <div class="sub" id="build" title="when this copy of the dashboard was published"></div>
   <div class="tabs">
     <div class="tab" data-tabbtn="us">Alpaca bot (auto)</div>
-    <div class="tab" data-tabbtn="sg"><span class="brk">Tiger</span> (manual)</div>
+    <div class="tab" data-tabbtn="sg"><span class="brk">IBKR</span> (manual)</div>
   </div>
   <div class="tabs mktbar">
     <div class="tab" data-mkt="SG">SG stocks</div>
@@ -459,12 +459,12 @@
     </div>
     <div class="chips" id="sgx-chips"></div>
     <div id="sgx-detail"></div>
-    <div class="sub" style="margin-top:12px">For your own <span class="brk">Tiger</span> trades. Data, not advice. Research data refreshes hourly in SG and US market hours.</div>
+    <div class="sub" style="margin-top:12px">For your own <span class="brk">IBKR</span> trades. Data, not advice. Research data refreshes hourly in SG and US market hours.</div>
     </div>
   </div>
 
   <div class="card" data-tab="sg">
-    <h2 data-card="tigerord">Place order (<span class="brk">Tiger</span>) <span><span class="demo-tag">PRACTICE</span> <span class="chev">▾</span></span></h2>
+    <h2 data-card="tigerord">Place order (<span class="brk">IBKR</span>) <span><span class="demo-tag">PRACTICE</span> <span class="chev">▾</span></span></h2>
     <div class="cbody">
     <div class="sub">Practice account: fake money, nothing real is bought. Stock = the one selected in Research above (SG or US).</div>
     <div style="margin-top:8px;font-weight:700" id="ord-stock">—</div>
@@ -503,16 +503,16 @@
   </div>
 
   <div class="card" data-tab="sg">
-    <h2 data-card="basket">Baskets (your mini fund) <span><span class="demo-tag">PRACTICE</span> <span class="chev">▾</span></span></h2>
+    <h2 data-card="basket">Portfolio builder (baskets) <span><span class="demo-tag">PRACTICE</span> <span class="chev">▾</span></span></h2>
     <div class="cbody">
-    <div class="sub">Pick stocks and how much of your money goes into each. "Add a stock" lists your Research list first, then the other most-traded stocks. One tap queues an order for every stock. You choose the stocks; this is a tool, not advice.</div>
+    <div class="sub">Pick stocks or funds (ETFs) and how much of your money goes into each. "Add a stock or fund" lists your Research list first, then funds (ETFs), then the other most-traded stocks. One tap queues an order for each one. You choose what goes in; this is a tool, not advice.</div>
     <div class="ord-f">
       <div><label for="bk-sel">Basket</label><select id="bk-sel"></select></div>
       <div><label for="bk-name">Name</label><input type="text" id="bk-name" maxlength="40" placeholder="SG banks and REITs" style="text-transform:none"></div>
     </div>
     <div class="ord-f">
       <div><label for="bk-amt" id="bk-amt-lab">Amount to invest</label><input type="number" id="bk-amt" min="0" step="10" inputmode="decimal" value="1000"></div>
-      <div><label for="bk-add">Add a stock</label><select id="bk-add"></select></div>
+      <div><label for="bk-add">Add a stock or fund</label><select id="bk-add"></select></div>
     </div>
     <div class="ord-f">
       <div><label for="bk-style">Idea style</label><select id="bk-style">
@@ -595,7 +595,7 @@
     <div class="sub">What you hold, added up: totals, how spread out it is, what the stops add up to, and the dates coming. Measurements only, nothing is bought or sold.</div>
     <div class="seg2" id="pv-src" style="margin-top:10px">
       <button class="ghost" data-src="journal" onclick="pvSet('journal')">My journal (open trades)</button>
-      <button class="ghost" data-src="tiger" onclick="pvSet('tiger')"><span class="brk">Tiger</span> practice account</button>
+      <button class="ghost" data-src="tiger" onclick="pvSet('tiger')"><span class="brk">IBKR</span> practice account</button>
     </div>
     <div id="pv-body"><div class="empty">Loading…</div></div>
     </div>
@@ -605,12 +605,12 @@
     <h2 data-card="holdings">All holdings <span><span class="chev">▾</span></span></h2>
     <div class="cbody">
     <div class="sub">Every position this app can see, in one place. After a basket order, this is where you see which stocks were really bought.</div>
-    <div class="sec" style="margin-top:12px"><span class="brk">Tiger</span> practice account <span class="demo-tag">PRACTICE</span></div>
+    <div class="sec" style="margin-top:12px"><span class="brk">IBKR</span> practice account <span class="demo-tag">PRACTICE</span></div>
     <div id="hold-body" style="margin-top:8px"><div class="empty">Loading…</div></div>
     <div class="sec" style="margin-top:16px">Alpaca bot (automatic, paper money)</div>
     <div id="hold-alpaca" style="margin-top:8px"><div class="empty">Loading…</div></div>
-    <div class="sec" id="hold-real-t" style="margin-top:16px">Tiger real account (Prime)</div>
-    <div class="sub" id="hold-real-s" style="margin-top:6px">Not connected yet. Tiger has to link Prime to this app first. Until then your real positions are only in the Tiger app.</div>
+    <div class="sec" id="hold-real-t" style="margin-top:16px">IBKR real account</div>
+    <div class="sub" id="hold-real-s" style="margin-top:6px">Not connected. Orders go to the IBKR practice account only.</div>
     </div>
   </div>
 
@@ -2529,8 +2529,8 @@ const brokerName = () => { const b = holdRow && holdRow.data && holdRow.data.bro
 const brokerIbkr = () => brokerName() === "IBKR";
 const feeBit = (cur, f, v) => brokerIbkr() ? ". Fees: see IBKR (not estimated here)." : ` + fees about ${cur}${fmt(f, 2)} (${(f / v * 100).toFixed(2)}%)`;
 const footText = (t) => t === "sg" ? brokerName() + " practice account (fake money) · prices from Yahoo, every 5 minutes in market hours" : "Paper trading · Alpaca · refreshes every 15 s";
-// fill every static broker label from the snapshot (they read Tiger until it loads)
-let brokerShown = "Tiger";
+// fill every static broker label from the snapshot (they read IBKR until it loads)
+let brokerShown = "IBKR";
 function brokerSync() {
   document.querySelectorAll(".brk").forEach(e => { e.textContent = brokerName(); });
   const t = $("hold-real-t"), s = $("hold-real-s");
@@ -2826,7 +2826,7 @@ const ORD_ST = { queued: ["Waiting for laptop", ""], sending: ["Sending", ""], w
   "partially filled": ["Part filled", "up"], filled: ["Filled", "up"], cancelled: ["Cancelled", ""],
   rejected: ["Refused", "down"], expired: ["Expired", ""], error: ["Failed", "down"], unknown: ["Check {B} app", "down"] };
 // "{B}" is the broker that order went to (its own row), whatever the holdings snapshot says
-const ordSt = (k, o) => { const v = ORD_ST[k]; return v && [v[0].replace("{B}", o && o.broker === "ibkr" ? "IBKR" : "Tiger"), v[1]]; };
+const ordSt = (k, o) => { const v = ORD_ST[k]; return v && [v[0].replace("{B}", o && o.broker === "ibkr" ? "IBKR" : o && o.broker === "tiger" ? "Tiger" : brokerName()), v[1]]; };
 async function loadOrders() {
   const { data, error } = await sb.from("tb_tiger_orders").select("*").order("id", { ascending: false }).limit(10);
   if (error) { $("ord-list").innerHTML = `<div class="empty">Could not load orders.</div>`; ordRows = []; taTradeRefresh(); return; }
@@ -3293,11 +3293,14 @@ function bkRender() {
   const myRes = bkStocks().filter(r => !have.has(r.symbol)).map(r => r.symbol), mineSet = new Set(myRes);
   const more = Object.values(bkUni).filter(u => u.in_pool !== false && u.market === mkt && u.currency === bkCcy() && u.price > 0
     && !have.has(u.symbol) && !mineSet.has(u.symbol)).map(u => u.symbol);
+  const funds = Object.values(bkUni).filter(u => /^(ETF|Index fund)/.test(u.sector || "") && u.market === mkt && u.currency === bkCcy() && u.price > 0
+    && !have.has(u.symbol) && !mineSet.has(u.symbol)).map(u => u.symbol);
   const full = (sym) => String(sgxCache.res[sym]?.data?.name || bkUni[sym]?.name || sym).replace(/,?\s+(Limited|Ltd\.?|Inc\.?|Incorporated|Corporation|Corp\.?|plc|PLC)$/i, "").trim();
   const optsOf = (syms) => syms.map(sy => [full(sy), sy]).sort((a, b) => a[0].localeCompare(b[0]))
     .map(([nm, sy]) => `<option value="${esc(sy)}">${esc(nm)} (${esc(shortSym(sy))})</option>`).join("");
-  $("bk-add").innerHTML = `<option value="">${myRes.length + more.length ? "Choose…" : "Loading stocks…"}</option>` +
+  $("bk-add").innerHTML = `<option value="">${myRes.length + funds.length + more.length ? "Choose…" : "Loading stocks…"}</option>` +
     (myRes.length ? `<optgroup label="Your Research list">${optsOf(myRes)}</optgroup>` : "") +
+    (funds.length ? `<optgroup label="Funds (ETFs)">${optsOf(funds)}</optgroup>` : "") +
     (more.length ? `<optgroup label="Other most-traded ${mkt === "US" ? "US" : "SGX"} stocks">${optsOf(more)}</optgroup>` : "");
   const plan = bkPlan();
   $("bk-rows").innerHTML = plan.map((r, i) => `<div class="bk-row">
@@ -3305,7 +3308,7 @@ function bkRender() {
         <div class="sub bk-info">${r.d ? `${r.q} share${r.q === 1 ? "" : "s"} × ${bkMoney()}${fmt(r.px, r.px < 1 ? 3 : 2)} = ${bkMoney()}${fmt(r.v, 2)} · ${esc(secName(r.d.sector))}` : "No price yet"}</div>${bkUni[r.symbol] ? `<div class="sub">Trades about ${bkMoney()}${bkBig(bkUni[r.symbol].avg_value)} a day${bkUni[r.symbol].div_yield != null ? ` · dividend yield ${fmt(bkUni[r.symbol].div_yield, 1)}%` : ""}${bkUni[r.symbol].beta != null ? ` · beta ${fmt(bkUni[r.symbol].beta, 2)}` : ""}</div>` : ""}</div>
       <input type="number" min="0" max="100" step="1" inputmode="numeric" value="${r.w}" data-bkw="${i}" aria-label="Weight % for ${esc(r.symbol)}">
       <span class="x" data-bkx="${i}" aria-label="Remove">✕</span></div>`).join("")
-    || `<div class="empty">No stocks yet. Use "Add a stock" above.</div>`;
+    || `<div class="empty">Nothing in it yet. Use "Add a stock or fund" above.</div>`;
   document.querySelectorAll("[data-bkw]").forEach(el => el.oninput = () => { bkCur.items[+el.dataset.bkw].weight = parseFloat(el.value) || 0; bkSum(); bkRowText(); });
   document.querySelectorAll("[data-bkx]").forEach(el => el.onclick = () => { bkCur.items.splice(+el.dataset.bkx, 1); bkRender(); });
   $("bk-del").style.display = bkCur.id ? "" : "none";
@@ -6363,7 +6366,7 @@ const tabKey = "tb_tab";
 // Section tabs: one group of cards at a time instead of one long scroll.
 const SECTIONS = {
   us: [["Overview", ["pnl", "perf", "uschart"]], ["Trades", ["positions", "signals", "trades"]], ["Watchlist", ["watchlist"]], ["Controls", ["controls", "strategies", "rebalance"]], ["TTC", ["ttc"]]],
-  sg: [["Prices", ["prices"]], ["Market", ["digest", "market"]], ["Screener", ["screen", "sgxcmp"]], ["Research", ["sgx"]], ["Order", ["tigerord"]], ["Baskets", ["basket"]], ["Journal", ["journal"]], ["Holdings", ["portfolio", "holdings"]], ["Alerts", ["alerts"]]],
+  sg: [["Prices", ["prices"]], ["Market", ["digest", "market"]], ["Screener", ["screen", "sgxcmp"]], ["Research", ["sgx"]], ["Order", ["tigerord"]], ["Portfolio", ["basket"]], ["Journal", ["journal"]], ["Holdings", ["portfolio", "holdings"]], ["Alerts", ["alerts"]]],
 };
 const secKey = (t) => "tb_sec_" + t;
 const curSec = (t) => { const d = SECTIONS[t][0][0]; try { const v = localStorage.getItem(secKey(t)); return SECTIONS[t].some(x => x[0] === v) ? v : d; } catch (_) { return d; } };
