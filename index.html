@@ -3065,7 +3065,7 @@ function ppBuyState(prep, rows, nowMs) {
   const key = ppMonthKey(nowMs), [y, m] = key.split("-").map(Number), fund = PP_SCHED[(y - 2026) * 12 + m - 12];
   const fresh = !!prep && prep.month === key && prep.fund === fund && nowMs - Date.parse(prep.at) < PP_MAX_AGE_MS;
   const line = !fund ? "" : fresh ? `BUY ${Number(prep.qty).toFixed(2)} ${prep.fund}, Limit US$${Number(prep.limit).toFixed(2)}, Day`
-    : "Prices update while London is open (4pm to 12:30am Singapore time) and the laptop is on.";
+    : "Prices update while London is open (4pm to 12:25am Singapore time, an hour earlier in the UK summer) and the laptop is on.";
   if (!rows) return { can: false, line, status: "Could not load this month's orders.", cls: "down" };
   const mine = rows.filter(r => ppMonthKey(Date.parse(r.created_at)) === key).sort((a, b) => b.id - a.id), last = mine[0];
   let status = "", cls = "";
