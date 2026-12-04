@@ -3041,7 +3041,7 @@ function mkIdea() {
 // ---- Monthly ETF plan (24 months). A monthly amount for 24 months into the IBKR Cash account;
 // each month the whole amount buys ONE fund (one order fee), rotating so the holdings even
 // out to the mix. PP_SCHED is the same frozen rotation as the laptop's Telegram reminder
-// (tradingbot scripts/eden_reminder.py). Buy now queues ONE 'plan' row in tb_tiger_orders; the laptop
+// script. Buy now queues ONE 'plan' row in tb_tiger_orders; the laptop
 // (scripts/ibkr_orders.py) re-checks it against the order the laptop prepared (tb_report 'plan_order')
 // and places one limit order, good for today. No account details on this page.
 const PP_KEY = "tb_pp_amt";
