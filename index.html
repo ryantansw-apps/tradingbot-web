@@ -547,20 +547,25 @@
   </div>
 
   <div class="card" data-tab="sg">
-    <h2 data-card="passive">Monthly ETF plan (passive) <span><span class="chev">▾</span></span></h2>
+    <h2 data-card="passive">Monthly ETF plan (24 months) <span><span class="chev">▾</span></span></h2>
     <div class="cbody">
-    <div class="sub">Your fixed monthly investing, kept apart from the speculation baskets. You set these buys up once in IBKR (Trade, then Recurring Investments) in your Cash account and IBKR buys them for you. This page places no orders. An example mix, not advice.</div>
+    <div class="sub">A monthly bank transfer on the 5th for 24 months (Dec 2026 to Nov 2028) into the IBKR Cash account. Each month the whole amount goes into ONE fund, rotating, so there is one order fee a month instead of four. A Telegram reminder comes on the 8th. You buy in the IBKR app; this page places no orders. An example mix, not advice.</div>
     <div class="ord-f">
       <div><label for="pp-amt">Monthly amount (S$)</label><input type="number" id="pp-amt" min="0" step="10" inputmode="decimal" value="250"></div>
       <div></div>
     </div>
-    <div id="pp-funds" style="margin-top:8px"></div>
+    <div class="sec" style="margin-top:14px">This month</div>
+    <div id="pp-now"></div>
+    <div class="sec" style="margin-top:14px">The mix</div>
+    <div id="pp-funds"></div>
     <div class="sub" id="pp-note" style="margin-top:6px"></div>
     <div class="sec" style="margin-top:14px">Where the money goes</div>
     <div id="pp-cov"></div>
-    <div class="sec" style="margin-top:14px">Set up once</div>
+    <div class="sec" style="margin-top:14px">All 24 months</div>
+    <div id="pp-sched"></div>
+    <div class="sec" style="margin-top:14px">Each month</div>
     <div id="pp-steps"></div>
-    <div class="sub" style="margin-top:8px">Country weights from the fund factsheets (Vanguard, 31 Oct 2026). How often each fund is bought is chosen so each buy is at least about US$300, because London funds cost at least about £1 per buy.</div>
+    <div class="sub" style="margin-top:8px">VWRA country weights from Vanguard's factsheet (31 Oct 2026). EMAD taken as its index, MSCI EM Asia (Taiwan 34.7%, Korea 23.6%, China 21.6%, India 14.0%, rest South East Asia). All four funds are Irish, so no US estate tax.</div>
     </div>
   </div>
 
@@ -3031,48 +3036,50 @@ function mkIdea() {
   bkGenerate();
 }
 
-// ---- Monthly ETF plan (passive). A fixed mix that IBKR's own Recurring Investments buys in the
-// Cash account; display only, the dashboard places no orders for it. Example mix, not advice.
-const PP_KEY = "tb_pp_amt", PP_MIN_USD = 300;
+// ---- Monthly ETF plan (24 months). A monthly amount for 24 months into the IBKR Cash account;
+// each month the whole amount buys ONE fund (one order fee), rotating so the holdings even
+// out to the mix. PP_SCHED is the same frozen rotation as the laptop's Telegram reminder
+// (tradingbot scripts/eden_reminder.py). Display only: the dashboard places no orders for it.
+const PP_KEY = "tb_pp_amt";
 const PP_FUNDS = [
-  { code: "VWRA", name: "Vanguard FTSE All-World", where: "London, US$", holds: "About 3,600 companies in about 50 countries", w: 60, auto: true },
-  { code: "VFEA", name: "Vanguard FTSE Emerging Markets", where: "London, US$", holds: "Extra Taiwan, China, India and other emerging markets", w: 10, auto: true },
-  { code: "AGGU", name: "iShares Core Global Aggregate Bond (US$ hedged)", where: "London, US$", holds: "World government and company bonds", w: 15, auto: true },
-  { code: "IGLN", name: "iShares Physical Gold", where: "London, US$", holds: "Gold", w: 5, auto: true },
-  { code: "ES3", name: "SPDR Straits Times Index ETF", where: "Singapore, S$", holds: "Singapore's 30 biggest companies", w: 10, auto: false },
+  { code: "VWRA", name: "Vanguard FTSE All-World", holds: "About 3,600 companies in about 50 countries", w: 50 },
+  { code: "EMAD", name: "SPDR MSCI EM Asia", holds: "Taiwan, Korea, China, India and South East Asia", w: 25 },
+  { code: "FLXI", name: "Franklin FTSE India", holds: "India's biggest companies", w: 15 },
+  { code: "IGLN", name: "iShares Physical Gold", holds: "Gold, a cushion when shares fall", w: 10 },
 ];
-// % of each fund by country (fund factsheets, 31 Oct 2026); the rest of a share fund is "Other countries"
+const PP_SCHED = "VWRA EMAD VWRA FLXI VWRA IGLN EMAD VWRA VWRA EMAD FLXI VWRA VWRA EMAD VWRA IGLN FLXI VWRA EMAD VWRA VWRA EMAD VWRA FLXI".split(" ");
+const PP_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ppMonth = (i) => { const m = 11 + i; return `${PP_MON[m % 12]} ${2026 + Math.floor(m / 12)}`; };   // i = 0 is Dec 2026
+const ppNow = () => { const n = new Date(); return (n.getFullYear() - 2026) * 12 + n.getMonth() - 11; };
+// % of each fund by country; the rest of a share fund is "Other countries"
 const PP_CTRY = {
   VWRA: { "United States": 62.83, "Europe and UK": 11.70, "Japan": 5.94, "Taiwan": 3.31, "Canada and Australia": 4.70, "China": 2.27, "South Korea": 2.25, "India": 1.55 },
-  VFEA: { "Taiwan": 34.48, "China": 26.35, "India": 16.1 },
-  ES3: { "Singapore": 100 },
+  EMAD: { "Taiwan": 34.7, "South Korea": 23.6, "China": 21.6, "India": 14.0 },
+  FLXI: { "India": 100 },
 };
-const PP_NON_EQUITY = { AGGU: "Bonds (world)", IGLN: "Gold" };
+const PP_NON_EQUITY = { IGLN: "Gold" };
 const PP_ASIA = ["Japan", "Taiwan", "China", "South Korea", "India", "Singapore"];
-const PP_FREQ = [[12, "every month"], [4, "every 3 months"], [2, "every 6 months"], [1, "once a year"]];
 function ppAmt() {
   const v = parseFloat($("pp-amt")?.value);
   return v > 0 ? v : 0;
 }
-function ppPlan(monthly, rate) {
-  return PP_FUNDS.map(f => {
-    const yearly = monthly * 12 * f.w / 100;
-    // the most frequent schedule whose single buy is still about US$300 or more
-    const fr = PP_FREQ.find(([n]) => (rate ? yearly / n / rate : yearly / n / 1.3) >= PP_MIN_USD) || PP_FREQ[PP_FREQ.length - 1];
-    const per = yearly / fr[0];
-    return { ...f, yearly, n: fr[0], how: fr[1], per, usd: rate ? per / rate : null };
-  });
-}
 function ppRender() {
   if (!$("pp-funds")) return;
-  const r = pvRate(), rate = r ? r.rate : null, monthly = ppAmt(), plan = ppPlan(monthly, rate);
+  const r = pvRate(), rate = r ? r.rate : null, monthly = ppAmt(), plan = PP_FUNDS;
+  const amt = monthly ? `S$${fmt(monthly, 0)}${rate ? ` (about US$${fmt(monthly / rate, 0)})` : ""}` : "your monthly amount";
+  const name = (c) => (PP_FUNDS.find(f => f.code === c) || {}).name || c;
+  const i = ppNow();
+  $("pp-now").innerHTML = i < 0 ? `<div class="ord-row"><span>Starts ${ppMonth(0)}: buy <b>${PP_SCHED[0]}</b> ${esc(name(PP_SCHED[0]))} with ${amt}.</span></div>`
+    : i >= PP_SCHED.length ? `<div class="ord-row"><span>All 24 months done (last buy ${ppMonth(PP_SCHED.length - 1)}).</span></div>`
+    : `<div class="ord-row"><span>${ppMonth(i)}, month ${i + 1} of 24: buy <b>${PP_SCHED[i]}</b> ${esc(name(PP_SCHED[i]))} with ${amt}.</span></div>` +
+      `<div class="sub">${i + 1 < PP_SCHED.length ? `Next: ${ppMonth(i + 1)}, ${PP_SCHED[i + 1]}.` : "This is the last month."}</div>`;
   $("pp-funds").innerHTML = plan.map(f => `<div class="pf-m">
       <div class="t"><span><b>${esc(f.code)}</b> ${esc(f.name)}</span><b>${f.w}%</b></div>
-      <div class="sub">${esc(f.holds)} · ${esc(f.where)}</div>
-      <div class="sub" style="color:var(--text)">${monthly ? `Buy S$${fmt(f.per, 0)}${f.usd != null && f.auto ? ` (about US$${fmt(f.usd, 0)})` : ""} ${f.how}` : "Enter a monthly amount"} · ${f.auto ? "IBKR auto-buy" : "buy by hand (IBKR auto-buy does not cover Singapore)"}</div>
+      <div class="sub">${esc(f.holds)} · London, US$</div>
+      <div class="sub" style="color:var(--text)">Bought in ${PP_SCHED.filter(c => c === f.code).length} of the 24 months</div>
     </div>`).join("");
-  const buys = plan.reduce((a, f) => a + f.n, 0);
-  $("pp-note").textContent = monthly ? `S$${fmt(monthly * 12, 0)} a year in about ${buys} buys${rate ? ` (US$ at S$${fmt(rate, 4)} per US$)` : ""}.` : "";
+  $("pp-note").textContent = monthly ? `S$${fmt(monthly * PP_SCHED.length, 0)} over 24 months, one order a month.` : "";
+  $("pp-sched").innerHTML = PP_SCHED.map((c, k) => `<div class="ord-row" style="${k < i ? "opacity:.5" : k === i ? "font-weight:600" : ""}"><span>8 ${ppMonth(k)}${k === i ? " (this month)" : ""}</span><b>${c}</b></div>`).join("");
   const cov = {};
   plan.forEach(f => {
     if (PP_NON_EQUITY[f.code]) { cov[PP_NON_EQUITY[f.code]] = (cov[PP_NON_EQUITY[f.code]] || 0) + f.w; return; }
@@ -3087,13 +3094,12 @@ function ppRender() {
   const asia = PP_ASIA.reduce((a, k) => a + (cov[k] || 0), 0);
   $("pp-cov").innerHTML = rows.map(([k, v]) => `<div class="ord-row"><span>${esc(k)}</span><b>about ${pct(v)}</b></div>`).join("") +
     `<div class="sub" style="margin-top:6px">All of Asia together: about ${pct(asia)}.</div>`;
-  const a = monthly ? `S$${fmt(monthly, 0)}` : "your monthly amount";
   $("pp-steps").innerHTML = [
-    `In your bank app, set up a monthly FAST transfer of ${a} to your IBKR Cash account. Payee name: Interactive Brokers Singapore Pte Ltd (the full name).`,
-    "In IBKR, open the Cash account, then Trade, then Recurring Investments. Add each London fund above with its amount and how often. IBKR converts your S$ to US$ for each buy (Cash accounts only).",
-    "Buy ES3 by hand in IBKR when its time comes.",
-    "Once a year, look at the mix again. Nothing else to do.",
-  ].map((t, i) => `<div class="ord-row"><span>${i + 1}. ${esc(t)}</span></div>`).join("");
+    "The bank transfer goes on the 5th (already set up). It shows in IBKR a day or two later.",
+    "On the 8th at 7pm a Telegram reminder names this month's fund.",
+    "In the IBKR app, pick the Cash account, buy that fund: Limit at the ask price, Day, from 4pm Singapore time (London open). No currency swap needed: IBKR converts the S$ for you in a Cash account.",
+    "Send Claude a screenshot after the fill, and the holdings are updated.",
+  ].map((t, k) => `<div class="ord-row"><span>${k + 1}. ${esc(t)}</span></div>`).join("");
 }
 (() => {
   const el = $("pp-amt"); if (!el) return;
