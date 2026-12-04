@@ -549,13 +549,14 @@
   <div class="card" data-tab="sg">
     <h2 data-card="passive">Monthly ETF plan (24 months) <span><span class="chev">▾</span></span></h2>
     <div class="cbody">
-    <div class="sub">A monthly bank transfer on the 5th for 24 months (Dec 2026 to Nov 2028) into the IBKR Cash account. Each month the whole amount goes into ONE fund, rotating, so there is one order fee a month instead of four. A Telegram reminder comes on the 8th. You buy in the IBKR app; this page places no orders. An example mix, not advice.</div>
+    <div class="sub">A monthly bank transfer on the 5th for 24 months (Dec 2026 to Nov 2028) into the IBKR Cash account. Each month the whole amount goes into ONE fund, rotating, so there is one order fee a month instead of four. A Telegram reminder comes on the 8th. Tap Buy now from 4pm Singapore time: the laptop places one order, good for today. Buying in the IBKR app still works too. An example mix, not advice.</div>
     <div class="ord-f">
       <div><label for="pp-amt">Monthly amount (S$)</label><input type="number" id="pp-amt" min="0" step="10" inputmode="decimal" value="250"></div>
       <div></div>
     </div>
     <div class="sec" style="margin-top:14px">This month</div>
     <div id="pp-now"></div>
+    <div id="pp-order"></div><button id="pp-buy" style="width:100%;margin-top:8px;white-space:normal" disabled>Buy now</button><div class="sub" id="pp-status" style="margin-top:6px"></div>
     <div class="sec" style="margin-top:14px">The mix</div>
     <div id="pp-funds"></div>
     <div class="sub" id="pp-note" style="margin-top:6px"></div>
@@ -2876,7 +2877,8 @@ function ordListRender() {
         <div class="sub">${ago(o.created_at)}${o.mode === "demo" ? " · practice" : " · LIVE"}${fill}${ofill}${o.message ? " · " + esc(o.message) : ""}</div></div>
         <div class="${oc}" style="white-space:nowrap;font-weight:700">${esc(ol)}${o.status === "queued" ? " …" : ""}</div></div>`;
     }
-    return `<div class="ord-row"><div><b>${esc(o.side)} ${o.qty} ${esc(o.symbol.replace(".SI", ""))}</b> @ ${cur}${fmt(o.limit_price, 2)}
+    const what = o.strategy === "plan" ? `Monthly plan: BUY ${Number(o.qty).toFixed(2)} ${esc(o.symbol)}` : `${esc(o.side)} ${o.qty} ${esc(o.symbol.replace(".SI", ""))}`;
+    return `<div class="ord-row"><div><b>${what}</b> @ ${cur}${fmt(o.limit_price, 2)}
       <div class="sub">${ago(o.created_at)}${o.mode === "demo" ? " · practice" : " · LIVE"}${fill}${o.message ? " · " + esc(o.message) : ""}</div></div>
       <div class="${c}" style="white-space:nowrap;font-weight:700">${esc(lab)}${o.status === "queued" ? " …" : ""}</div></div>`;
   }).join("") || `<div class="empty">No orders yet.</div>`;
@@ -3039,7 +3041,9 @@ function mkIdea() {
 // ---- Monthly ETF plan (24 months). A monthly amount for 24 months into the IBKR Cash account;
 // each month the whole amount buys ONE fund (one order fee), rotating so the holdings even
 // out to the mix. PP_SCHED is the same frozen rotation as the laptop's Telegram reminder
-// (tradingbot scripts/eden_reminder.py). Display only: the dashboard places no orders for it.
+// (tradingbot scripts/eden_reminder.py). Buy now queues ONE 'plan' row in tb_tiger_orders; the laptop
+// (scripts/ibkr_orders.py) re-checks it against the order the laptop prepared (tb_report 'plan_order')
+// and places one limit order, good for today. No account details on this page.
 const PP_KEY = "tb_pp_amt";
 const PP_FUNDS = [
   { code: "VWRA", name: "Vanguard FTSE All-World", holds: "About 3,600 companies in about 50 countries", w: 50 },
@@ -3051,6 +3055,53 @@ const PP_SCHED = "VWRA EMAD VWRA FLXI VWRA IGLN EMAD VWRA VWRA EMAD FLXI VWRA VW
 const PP_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ppMonth = (i) => { const m = 11 + i; return `${PP_MON[m % 12]} ${2026 + Math.floor(m / 12)}`; };   // i = 0 is Dec 2026
 const ppNow = () => { const n = new Date(); return (n.getFullYear() - 2026) * 12 + n.getMonth() - 11; };
+const PP_MODE = "demo";                       // "live" only at go-live, by its own commit and the owner's "deploy"
+const PP_MAX_AGE_MS = 20 * 60 * 1000;
+const PP_BOUGHT = ["sending", "working", "partially filled", "filled", "unknown"];
+let ppPrep = null, ppRows = [], ppBusy = false;   // tb_report 'plan_order' data; this month's plan rows for PP_MODE
+const ppMonthKey = (ms) => { const d = new Date(ms + 8 * 3600 * 1000); return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0"); };   // Singapore month
+// Pure: whether Buy now may be tapped, the order line, and the newest plan row's status.
+function ppBuyState(prep, rows, nowMs) {
+  const key = ppMonthKey(nowMs), [y, m] = key.split("-").map(Number), fund = PP_SCHED[(y - 2026) * 12 + m - 12];
+  const fresh = !!prep && prep.month === key && prep.fund === fund && nowMs - Date.parse(prep.at) < PP_MAX_AGE_MS;
+  const line = !fund ? "" : fresh ? `BUY ${Number(prep.qty).toFixed(2)} ${prep.fund}, Limit US$${Number(prep.limit).toFixed(2)}, Day`
+    : "Prices update while London is open (4pm to 12:30am Singapore time) and the laptop is on.";
+  if (!rows) return { can: false, line, status: "Could not load this month's orders.", cls: "down" };
+  const mine = rows.filter(r => ppMonthKey(Date.parse(r.created_at)) === key).sort((a, b) => b.id - a.id), last = mine[0];
+  let status = "", cls = "";
+  if (last) {
+    const v = ORD_ST[last.status] || [last.status, ""];
+    status = v[0].replace("{B}", "IBKR") + (last.message ? ": " + last.message : "");
+    cls = v[1];
+  }
+  if (mine.some(r => PP_BOUGHT.includes(r.status) || Number(r.filled_qty) > 0))
+    return { can: false, line, status: "Already bought this month." + (status ? " " + status : ""), cls };
+  return { can: !!fund && fresh && !(last && last.status === "queued"), line, status, cls };
+}
+async function ppLoad() {
+  if (!$("pp-order")) return;
+  const [p, r] = await Promise.all([
+    sb.from("tb_report").select("data").eq("key", "plan_order").maybeSingle(),
+    sb.from("tb_tiger_orders").select("*").eq("strategy", "plan").eq("mode", PP_MODE).order("id", { ascending: false }).limit(12)]);
+  ppPrep = p.error ? null : (p.data && p.data.data) || null;
+  const key = ppMonthKey(Date.now());
+  ppRows = r.error ? null : (r.data || []).filter(o => ppMonthKey(Date.parse(o.created_at)) === key);
+  ppRender();
+}
+async function ppBuy() {
+  const b = ppBuyState(ppPrep, ppRows, Date.now());
+  if (!b.can || ppBusy) return toast(b.status || b.line);
+  if (!await needPass()) return;
+  const p = ppPrep, qty = Number(p.qty), limit = Number(p.limit);
+  const ok = await askConfirm(`${PP_MODE === "demo" ? "PRACTICE ACCOUNT (fake money)" : "REAL MONEY: monthly plan"}\n\nBUY ${qty.toFixed(2)} ${p.fund}\nLimit US$${limit.toFixed(2)}, good for today\nAbout S$${fmt(qty * limit * Number(p.usdsgd), 2)}\n\nSend to IBKR?`);
+  if (!ok) return;
+  ppBusy = true; $("pp-buy").disabled = true;
+  try {
+    const { error } = await sb.from("tb_tiger_orders").insert({ symbol: p.fund, side: "BUY", qty, limit_price: limit, currency: "USD", mode: PP_MODE, strategy: "plan" });
+    if (error) return toast("Order not queued: " + (error.message.includes("policy") ? "wrong passcode" : error.message));
+    toast("Order queued: the laptop sends it within about 10 s");
+  } finally { ppBusy = false; ppLoad(); loadOrders(); }
+}
 // % of each fund by country; the rest of a share fund is "Other countries"
 const PP_CTRY = {
   VWRA: { "United States": 62.83, "Europe and UK": 11.70, "Japan": 5.94, "Taiwan": 3.31, "Canada and Australia": 4.70, "China": 2.27, "South Korea": 2.25, "India": 1.55 },
@@ -3073,6 +3124,10 @@ function ppRender() {
     : i >= PP_SCHED.length ? `<div class="ord-row"><span>All 24 months done (last buy ${ppMonth(PP_SCHED.length - 1)}).</span></div>`
     : `<div class="ord-row"><span>${ppMonth(i)}, month ${i + 1} of 24: buy <b>${PP_SCHED[i]}</b> ${esc(name(PP_SCHED[i]))} with ${amt}.</span></div>` +
       `<div class="sub">${i + 1 < PP_SCHED.length ? `Next: ${ppMonth(i + 1)}, ${PP_SCHED[i + 1]}.` : "This is the last month."}</div>`;
+  const b = ppBuyState(ppPrep, ppRows, Date.now());
+  $("pp-order").innerHTML = b.line ? `<div class="ord-row"><span>${esc(b.line)}</span></div>` : "";
+  $("pp-buy").disabled = !b.can || ppBusy;
+  $("pp-status").innerHTML = b.status ? `<span class="${b.cls}">${esc(b.status)}</span>` : "";
   $("pp-funds").innerHTML = plan.map(f => `<div class="pf-m">
       <div class="t"><span><b>${esc(f.code)}</b> ${esc(f.name)}</span><b>${f.w}%</b></div>
       <div class="sub">${esc(f.holds)} · London, US$</div>
@@ -3097,14 +3152,15 @@ function ppRender() {
   $("pp-steps").innerHTML = [
     "The bank transfer goes on the 5th (already set up). It shows in IBKR a day or two later.",
     "On the 8th at 7pm a Telegram reminder names this month's fund.",
-    "In the IBKR app, pick the Cash account, buy that fund: Limit at the ask price, Day, from 4pm Singapore time (London open). No currency swap needed: IBKR converts the S$ for you in a Cash account.",
-    "Send Claude a screenshot after the fill, and the holdings are updated.",
+    "Tap Buy now from 4pm Singapore time. The laptop places one order, good for today.",
+    "Or buy in the IBKR app: pick the Cash account, buy that fund at a limit at the ask price, Day. IBKR converts the S$ for you in a Cash account.",
   ].map((t, k) => `<div class="ord-row"><span>${k + 1}. ${esc(t)}</span></div>`).join("");
 }
 (() => {
   const el = $("pp-amt"); if (!el) return;
   try { const v = localStorage.getItem(PP_KEY); if (v && parseFloat(v) > 0) el.value = v; } catch (_) {}
   el.oninput = () => { try { localStorage.setItem(PP_KEY, el.value); } catch (_) {} ppRender(); };
+  $("pp-buy").onclick = ppBuy;
   ppRender();
 })();
 
@@ -6540,7 +6596,7 @@ function renderTtc(d) {
     <div class="sub" style="margin-top:12px">Backtest, not a promise: in the locked 2022 to 2026 test this setup made about 5% a year with an 8.7% worst fall, while holding SPY made about 10% a year with a 24.5% worst fall.</div>`;
 }
 
-const refreshAll = () => { loadTtc(); load(); loadExecMode(); loadRiskMode(); loadSgx(); loadOrders(); loadUsChart(); loadMarket(); loadDigest(); loadHoldings(); loadBoard(); jrTick(); alTick(); pvTick(); };
+const refreshAll = () => { loadTtc(); load(); loadExecMode(); loadRiskMode(); loadSgx(); loadOrders(); loadUsChart(); loadMarket(); loadDigest(); loadHoldings(); loadBoard(); jrTick(); alTick(); pvTick(); ppLoad(); };
 refreshAll(); setInterval(refreshAll, 15000);
 
 // ---- self-update ----------------------------------------------------------
