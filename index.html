@@ -566,7 +566,7 @@
     <div id="pp-sched"></div>
     <div class="sec" style="margin-top:14px">Each month</div>
     <div id="pp-steps"></div>
-    <div class="sub" style="margin-top:8px">VWRA country weights from Vanguard's factsheet (31 Oct 2026). EMAD taken as its index, MSCI EM Asia (Taiwan 34.7%, Korea 23.6%, China 21.6%, India 14.0%, rest South East Asia). All four funds are Irish, so no US estate tax.</div>
+    <div class="sub" style="margin-top:8px">VWRA country weights from Vanguard's factsheet (31 Oct 2026). EMAD taken as its index, MSCI EM Asia (Taiwan 34.7%, Korea 23.6%, China 21.6%, India 14.0%, rest South East Asia). ES3 is the Straits Times Index (Singapore's 30 biggest companies). The four London funds are Irish, so no US estate tax.</div>
     </div>
   </div>
 
@@ -3044,14 +3044,20 @@ function mkIdea() {
 // script. Buy now queues ONE 'plan' row in tb_tiger_orders; the laptop
 // (scripts/ibkr_orders.py) re-checks it against the order the laptop prepared (tb_report 'plan_order')
 // and places one limit order, good for today. No account details on this page.
+// Singapore (ES3, SGX) trades in lots of 100 (about S$506), so Jan and Feb 2027 buy nothing ("SAVE"),
+// Mar 2027 buys one lot by hand in the IBKR app, and Apr 2027's VWRA uses what is left (S$480).
 const PP_KEY = "tb_pp_amt";
 const PP_FUNDS = [
-  { code: "VWRA", name: "Vanguard FTSE All-World", holds: "About 3,600 companies in about 50 countries", w: 50 },
-  { code: "EMAD", name: "SPDR MSCI EM Asia", holds: "Taiwan, Korea, China, India and South East Asia", w: 25 },
-  { code: "FLXI", name: "Franklin FTSE India", holds: "India's biggest companies", w: 15 },
-  { code: "IGLN", name: "iShares Physical Gold", holds: "Gold, a cushion when shares fall", w: 10 },
+  { code: "VWRA", name: "Vanguard FTSE All-World", holds: "About 3,600 companies in about 50 countries", w: 50, where: "London, US$" },
+  { code: "EMAD", name: "SPDR MSCI EM Asia", holds: "Taiwan, Korea, China, India and South East Asia", w: 21, where: "London, US$" },
+  { code: "FLXI", name: "Franklin FTSE India", holds: "India's biggest companies", w: 13, where: "London, US$" },
+  { code: "ES3", name: "SPDR Straits Times Index ETF", holds: "Singapore's 30 biggest companies", w: 8, where: "Singapore (SGX), S$, lots of 100, bought by hand" },
+  { code: "IGLN", name: "iShares Physical Gold", holds: "Gold, a cushion when shares fall", w: 8, where: "London, US$" },
 ];
-const PP_SCHED = "VWRA EMAD VWRA FLXI VWRA IGLN EMAD VWRA VWRA EMAD FLXI VWRA VWRA EMAD VWRA IGLN FLXI VWRA EMAD VWRA VWRA EMAD VWRA FLXI".split(" ");
+const PP_SCHED = "VWRA SAVE SAVE ES3 VWRA IGLN EMAD VWRA VWRA EMAD FLXI VWRA VWRA EMAD VWRA IGLN FLXI VWRA EMAD VWRA VWRA EMAD VWRA FLXI".split(" ");
+const PP_HAND = { SAVE: "No buy this month: the money waits for the ES3 lot in Mar 2027.",
+  ES3: "ES3 is bought by hand in the IBKR app: 100 units (one lot) on SGX in S$, 9am to 5pm Singapore time." };
+const PP_AMT = { 4: 480 };   // Apr 2027: what is left after the ES3 lot, plus that month's money (default: the monthly amount)
 const PP_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ppMonth = (i) => { const m = 11 + i; return `${PP_MON[m % 12]} ${2026 + Math.floor(m / 12)}`; };   // i = 0 is Dec 2026
 const ppNow = () => { const n = new Date(); return (n.getFullYear() - 2026) * 12 + n.getMonth() - 11; };
@@ -3063,6 +3069,7 @@ const ppMonthKey = (ms) => { const d = new Date(ms + 8 * 3600 * 1000); return d.
 // Pure: whether Buy now may be tapped, the order line, and the newest plan row's status.
 function ppBuyState(prep, rows, nowMs) {
   const key = ppMonthKey(nowMs), [y, m] = key.split("-").map(Number), fund = PP_SCHED[(y - 2026) * 12 + m - 12];
+  if (PP_HAND[fund]) return { can: false, line: PP_HAND[fund], status: "", cls: "" };
   const fresh = !!prep && prep.month === key && prep.fund === fund && nowMs - Date.parse(prep.at) < PP_MAX_AGE_MS;
   const line = !fund ? "" : fresh ? `BUY ${Number(prep.qty).toFixed(2)} ${prep.fund}, Limit US$${Number(prep.limit).toFixed(2)}, Day`
     : "Prices update while London is open (4pm to 12:25am Singapore time, an hour earlier in the UK summer) and the laptop is on.";
@@ -3107,6 +3114,7 @@ const PP_CTRY = {
   VWRA: { "United States": 62.83, "Europe and UK": 11.70, "Japan": 5.94, "Taiwan": 3.31, "Canada and Australia": 4.70, "China": 2.27, "South Korea": 2.25, "India": 1.55 },
   EMAD: { "Taiwan": 34.7, "South Korea": 23.6, "China": 21.6, "India": 14.0 },
   FLXI: { "India": 100 },
+  ES3: { "Singapore": 100 },
 };
 const PP_NON_EQUITY = { IGLN: "Gold" };
 const PP_ASIA = ["Japan", "Taiwan", "China", "South Korea", "India", "Singapore"];
@@ -3119,22 +3127,25 @@ function ppRender() {
   const r = pvRate(), rate = r ? r.rate : null, monthly = ppAmt(), plan = PP_FUNDS;
   const amt = monthly ? `S$${fmt(monthly, 0)}${rate ? ` (about US$${fmt(monthly / rate, 0)})` : ""}` : "your monthly amount";
   const name = (c) => (PP_FUNDS.find(f => f.code === c) || {}).name || c;
-  const i = ppNow();
-  $("pp-now").innerHTML = i < 0 ? `<div class="ord-row"><span>Starts ${ppMonth(0)}: buy <b>${PP_SCHED[0]}</b> ${esc(name(PP_SCHED[0]))} with ${amt}.</span></div>`
+  const i = ppNow(), lbl = (c) => c === "SAVE" ? "no buy" : c;
+  const what = (k) => PP_SCHED[k] === "SAVE" ? "no buy, the money waits for the ES3 lot"
+    : PP_SCHED[k] === "ES3" ? `buy <b>ES3</b> ${esc(name("ES3"))}, one lot of 100 in S$`
+    : `buy <b>${PP_SCHED[k]}</b> ${esc(name(PP_SCHED[k]))} with ${PP_AMT[k] ? `S$${PP_AMT[k]} (left after the ES3 lot)` : amt}`;
+  $("pp-now").innerHTML = i < 0 ? `<div class="ord-row"><span>Starts ${ppMonth(0)}: ${what(0)}.</span></div>`
     : i >= PP_SCHED.length ? `<div class="ord-row"><span>All 24 months done (last buy ${ppMonth(PP_SCHED.length - 1)}).</span></div>`
-    : `<div class="ord-row"><span>${ppMonth(i)}, month ${i + 1} of 24: buy <b>${PP_SCHED[i]}</b> ${esc(name(PP_SCHED[i]))} with ${amt}.</span></div>` +
-      `<div class="sub">${i + 1 < PP_SCHED.length ? `Next: ${ppMonth(i + 1)}, ${PP_SCHED[i + 1]}.` : "This is the last month."}</div>`;
+    : `<div class="ord-row"><span>${ppMonth(i)}, month ${i + 1} of 24: ${what(i)}.</span></div>` +
+      `<div class="sub">${i + 1 < PP_SCHED.length ? `Next: ${ppMonth(i + 1)}, ${lbl(PP_SCHED[i + 1])}.` : "This is the last month."}</div>`;
   const b = ppBuyState(ppPrep, ppRows, Date.now());
   $("pp-order").innerHTML = b.line ? `<div class="ord-row"><span>${esc(b.line)}</span></div>` : "";
   $("pp-buy").disabled = !b.can || ppBusy;
   $("pp-status").innerHTML = b.status ? `<span class="${b.cls}">${esc(b.status)}</span>` : "";
   $("pp-funds").innerHTML = plan.map(f => `<div class="pf-m">
       <div class="t"><span><b>${esc(f.code)}</b> ${esc(f.name)}</span><b>${f.w}%</b></div>
-      <div class="sub">${esc(f.holds)} · London, US$</div>
+      <div class="sub">${esc(f.holds)} · ${esc(f.where)}</div>
       <div class="sub" style="color:var(--text)">Bought in ${PP_SCHED.filter(c => c === f.code).length} of the 24 months</div>
     </div>`).join("");
-  $("pp-note").textContent = monthly ? `S$${fmt(monthly * PP_SCHED.length, 0)} over 24 months, one order a month.` : "";
-  $("pp-sched").innerHTML = PP_SCHED.map((c, k) => `<div class="ord-row" style="${k < i ? "opacity:.5" : k === i ? "font-weight:600" : ""}"><span>8 ${ppMonth(k)}${k === i ? " (this month)" : ""}</span><b>${c}</b></div>`).join("");
+  $("pp-note").textContent = monthly ? `S$${fmt(monthly * PP_SCHED.length, 0)} over 24 months, at most one order a month (none in Jan and Feb 2027).` : "";
+  $("pp-sched").innerHTML = PP_SCHED.map((c, k) => `<div class="ord-row" style="${k < i ? "opacity:.5" : k === i ? "font-weight:600" : ""}"><span>8 ${ppMonth(k)}${k === i ? " (this month)" : ""}</span><b>${c === "SAVE" ? "no buy" : c}</b></div>`).join("");
   const cov = {};
   plan.forEach(f => {
     if (PP_NON_EQUITY[f.code]) { cov[PP_NON_EQUITY[f.code]] = (cov[PP_NON_EQUITY[f.code]] || 0) + f.w; return; }
@@ -3154,6 +3165,7 @@ function ppRender() {
     "On the 8th at 7pm a Telegram reminder names this month's fund.",
     "Tap Buy now from 4pm Singapore time. The laptop places one order, good for today.",
     "Or buy in the IBKR app: pick the Cash account, buy that fund at a limit at the ask price, Day. IBKR converts the S$ for you in a Cash account.",
+    "ES3 month (Mar 2027): buy it in the IBKR app on SGX, 100 units, in S$, 9am to 5pm. No conversion needed.",
   ].map((t, k) => `<div class="ord-row"><span>${k + 1}. ${esc(t)}</span></div>`).join("");
 }
 (() => {
