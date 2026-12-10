@@ -6632,7 +6632,7 @@ async function checkForNewVersion() {
       { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     if (!tag) return;
     if (pageTag === null) { pageTag = tag; return; }
-    // Never reload under the user's fingers (22 Nov: Ryan lost his place on every
+    // Never reload under the user's fingers (22 Nov: the user lost their place on every
     // deploy). Reload at once only if the page is in the background; otherwise
     // show a button and reload the next time the app is put away.
     if (tag !== pageTag) { newVersion = true; if (document.hidden) window.location.reload(); else $("upd").style.display = "block"; }
